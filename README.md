@@ -11,7 +11,7 @@
 - **Human in the loop**: leave, bank/IBAN changes, new hires and terminations become *proposed actions*. Nothing is written until an HR manager approves it, with help from an AI **Decision Brief**.
 - **Governance layer**: role-based access, prompt-injection detection, PII masking, risk classification and an audit log.
 - **Fully bilingual**: Arabic questions are answered in Arabic and the UI switches to right-to-left.
-- **Evaluation harness**: golden test cases per agent, 150 offline unit tests, LLM-as-judge and Ragas RAG metrics.
+- **Evaluation harness**: golden test cases per agent, 158 unit tests, LLM-as-judge and Ragas RAG metrics.
 
 ## Features
 
@@ -167,12 +167,37 @@ On macOS/Linux: `kill $(lsof -t -i:8000 -i:8501)`.
 ## Testing and evaluation
 
 ```bash
-python -m unittest discover -s eval -p "test_*.py"   # 150 offline unit tests, model calls mocked
+python -m unittest discover -s eval -p "test_*.py"   # offline unit tests, model calls mocked
 python -m eval.run_eval --offline                     # HR + Manager golden cases, no API calls
 python -m eval.run_eval                               # full pipeline (needs LLM + Qdrant)
 ```
 
 LLM-as-judge and Ragas scoring (faithfulness, context precision/recall, answer relevancy) are described in **[eval/README.md](eval/README.md)**. Saved results are in `eval/results/` and `eval/golden/`.
+
+### Latest results
+
+Full run with LLM and Qdrant enabled (September 2026):
+
+| Check | Result |
+|---|---|
+| Golden cases, all four agents | **54/54 pass**: Orchestrator 14, HR 17, Consultant 10, Manager 13 |
+| Unit tests | **158 passed, 1 skipped** |
+| Latency (p50 / max) | Orchestrator 3.9 s / 20.1 s · Consultant 2.8 s / 16.7 s · HR 3 ms / 1.1 s · Manager 0 ms / 8 ms |
+
+LLM-as-judge scores (1–5, average per agent):
+
+| Agent | Correctness | Relevance | Groundedness | Completeness |
+|---|---|---|---|---|
+| Consultant | 5.00 | 4.50 | 5.00 | 4.88 |
+| Manager | 5.00 | 4.70 | 4.60 | 4.70 |
+| Orchestrator | 4.45 | 4.73 | 4.27 | 4.45 |
+| HR | 4.21 | 4.00 | 4.50 | 4.21 |
+
+Ragas RAG metrics on 29 Consultant questions:
+
+| Faithfulness | Context precision | Context recall | Answer relevancy | Source-id recall |
+|---|---|---|---|---|
+| 0.94 | 0.91 | 0.91 | 0.83 | 1.00 |
 
 ## Troubleshooting
 
