@@ -186,7 +186,7 @@ Snapshot of the local `agentic_hr.db` on 2026-09-26. Transactional tables
 |---|---|
 | departments | 12 |
 | employees | 500 |
-| users | 500 (1 admin, 458 employee, 29 hr_specialist, 12 hr_manager — placeholder passwords, see above) |
+| users | 500 (1 admin, 458 employee, 29 hr_specialist, 12 hr_manager of which only EMP-0001 is active — placeholder passwords, see above) |
 | roles | 4 |
 | leave_balances | 500 |
 | leave_requests | 4 |

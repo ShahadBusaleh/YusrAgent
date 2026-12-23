@@ -1,6 +1,6 @@
 # Single-container Hugging Face Docker Space: FastAPI on 127.0.0.1:8000
 # (internal only), Streamlit on 7860 (the public port).
-FROM python:3.10-slim
+FROM python:3.11-slim
 
 # Spaces run the container as uid 1000.
 RUN useradd -m -u 1000 user
@@ -9,7 +9,8 @@ ENV HOME=/home/user \
     PATH=/home/user/.local/bin:$PATH \
     PYTHONUNBUFFERED=1 \
     HF_HOME=/home/user/.cache/huggingface \
-    API_BASE_URL=http://127.0.0.1:8000
+    API_BASE_URL=http://127.0.0.1:8000 \
+    SHOW_DEMO_LOGINS=1
 WORKDIR /home/user/app
 
 COPY --chown=user requirements.txt .

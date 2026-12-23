@@ -66,7 +66,7 @@ EMP-0001 is an `hr_manager`.
 
 | Command | What it does | Needs LLM / Qdrant |
 |---|---|---|
-| `python -m unittest discover -s eval -p "test_*.py" -v` | Offline unit tests (Arabic answers and translation, query expansion, regulations parser, staffing, growth API, supporting modules — see below). Model calls are mocked. | No |
+| `python -m unittest discover -s eval -p "test_*.py" -v` | Offline unit tests (Arabic answers and translation, query expansion, regulations parser, staffing, growth API, grounding, API guards, supporting modules — see below). Model calls are mocked. Needs `requirements-eval.txt`. | No |
 | `python -m eval.build_ragas_dataset` | Runs the Consultant on `golden/consultant_rag.jsonl` and saves answers + retrieved contexts to `golden/consultant_rag_results.jsonl`. | Yes |
 | `python -m eval.run_ragas` | Scores those results with Ragas: faithfulness, context precision, context recall, answer relevancy, plus source-id recall/precision (`id_recall`, `id_precision`) → `golden/ragas_results.jsonl`, and prints the means and how many cases are missing each metric. Cases already fully scored are skipped; use `--fresh` after rebuilding the dataset. `--timeout` sets seconds per metric call (default 300). | Yes |
 

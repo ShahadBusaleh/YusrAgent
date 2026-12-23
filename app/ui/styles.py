@@ -1732,6 +1732,9 @@ def login_page_style() -> None:
           color: #241A14;
         }}
 
+        /* Demo-account hint: readable on glass, and "ChangeMe123!" keeps its order in RTL. */
+        [data-testid="stForm"] [data-testid="stCaptionContainer"], [data-testid="stForm"] [data-testid="stCaptionContainer"] p {{ color: #2b1f19 !important; opacity: 1 !important; }}
+        [data-testid="stForm"] [data-testid="stCaptionContainer"] code {{ direction: ltr; unicode-bidi: isolate; color: #2b1f19 !important; }}
         .yz-login-sub {{
           color: #3B2C22;
           font-size: var(--yz-text-md);

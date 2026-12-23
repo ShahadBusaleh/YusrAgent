@@ -1580,6 +1580,7 @@ class ConsultantAgent(BaseAgent):
                 validate_output(
                     recommendation,
                     validation_sources,
+                    query,
                 )
                 and verify_citations(
                     recommendation,

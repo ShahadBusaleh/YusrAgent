@@ -8,8 +8,10 @@ from dataclasses import dataclass
 from fastapi import Depends, Header, HTTPException, status
 from jwt import PyJWTError
 
+from app.config import get_settings
 from app.db.connection import get_db
 from app.db import users as users_db
+from app.security.governance import check_rate_limit
 from app.security.tokens import decode_token
 
 ROLES = ("employee", "hr_specialist", "hr_manager", "admin")
@@ -87,6 +89,17 @@ def require_role(*roles: str):
         return user
 
     return dependency
+
+
+def limit_ai_requests(user: CurrentUser = Depends(get_current_user)) -> None:
+    """429 when a user calls LLM-backed endpoints too often, so one account
+    can't use up the shared provider quota in a burst."""
+    if not check_rate_limit(f"ai:{user.user_id}", get_settings().ai_requests_per_minute):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many requests. Please wait a minute and try again.",
+            headers={"Retry-After": "60"},
+        )
 
 
 def owned_employee_id(user: CurrentUser, requested: str | None = None) -> str:

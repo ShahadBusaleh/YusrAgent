@@ -16,6 +16,7 @@ from app.config import get_settings
 from app.db import employees as employees_db
 from app.db import users as users_db
 from app.db.audit import write_audit
+from app.security.governance import check_rate_limit, is_rate_limited
 from app.security.passwords import verify_password
 from app.security.tokens import (
     decode_token,
@@ -29,13 +30,24 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 @router.post("/login", response_model=TokenResponse)
 def login(body: LoginRequest, conn: sqlite3.Connection = Depends(get_db)) -> TokenResponse:
+    # Only failed attempts count, so normal sign-ins are never slowed down.
+    failures_key = f"login:{body.username.strip().lower()[:64]}"
+    limit = get_settings().login_failures_per_minute
+    if is_rate_limited(failures_key, limit):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many failed sign-in attempts. Please wait a minute and try again.",
+            headers={"Retry-After": "60"},
+        )
     user = users_db.get_user_by_username(conn, body.username)
     if user is None or not user.get("is_active"):
+        check_rate_limit(failures_key, limit)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid credentials",
         )
     if not verify_password(body.password, user["password_hash"]):
+        check_rate_limit(failures_key, limit)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid credentials",

@@ -34,7 +34,7 @@ from app.agents.cv_parser import (
 )
 from app.agents.growth_plan import extract_pdf_text
 from app.agents.hr_agent import check_new_hire_pay, get_article_80_grounds, get_salary_scale
-from app.api.deps import CurrentUser, require_role, roles_at_least
+from app.api.deps import CurrentUser, limit_ai_requests, require_role, roles_at_least
 from app.db.audit import write_audit
 from app.db.connection import get_connection, get_db
 from app.db.proposed_actions import get_proposed_action
@@ -70,7 +70,7 @@ def _read_pdf(cv: UploadFile) -> bytes:
     return file_bytes
 
 
-@router.post("/parse-cv")
+@router.post("/parse-cv", dependencies=[Depends(limit_ai_requests)])
 def parse_cv_fields(
     cv: UploadFile = File(...),
     user: CurrentUser = Depends(require_role(*roles_at_least("hr_specialist"))),

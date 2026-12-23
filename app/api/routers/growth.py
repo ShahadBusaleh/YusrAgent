@@ -14,7 +14,7 @@ from app.agents.growth_plan import (
     prepare_cv_text,
 )
 from app.agents.translation import localize_many, prefetch_translations
-from app.api.deps import CurrentUser, get_current_user, get_request_lang
+from app.api.deps import CurrentUser, get_current_user, get_request_lang, limit_ai_requests
 from app.db.connection import get_db
 from app.db.translation_cache import database_path
 from app.db.employees import get_employee
@@ -60,7 +60,7 @@ def get_opportunities(
     return {"opportunities": opportunities}
 
 
-@router.post("/opportunities/{skill_id}/cv")
+@router.post("/opportunities/{skill_id}/cv", dependencies=[Depends(limit_ai_requests)])
 def upload_cv(
     skill_id: str,
     cv: UploadFile = File(...),

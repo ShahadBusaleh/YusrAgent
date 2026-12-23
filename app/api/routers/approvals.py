@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.agents.orchestrator import OrchestratorAgent
 from app.agents.translation import localize_many
-from app.api.deps import CurrentUser, get_request_lang, require_role, roles_at_least
+from app.api.deps import CurrentUser, get_request_lang, limit_ai_requests, require_role, roles_at_least
 from app.api.schemas import ApprovalDecision, ApprovalOut
 from app.db.connection import get_db
 from app.db.translation_cache import database_path
@@ -78,7 +78,7 @@ def decide(
 
     return updated
 
-@router.get("/{approval_id}/brief")
+@router.get("/{approval_id}/brief", dependencies=[Depends(limit_ai_requests)])
 def get_approval_brief(
     approval_id: str,
     user: CurrentUser = Depends(

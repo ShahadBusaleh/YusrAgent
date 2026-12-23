@@ -22,6 +22,10 @@ _EXACT_AR: dict[str, str] = {
     "Insufficient role": "ليست لديك صلاحية للقيام بذلك.",
     "Own record only": "يمكنك الاطلاع على سجلك فقط.",
     "Own records only": "يمكنك الاطلاع على سجلاتك فقط.",
+    "Too many requests. Please wait a minute and try again.":
+        "عدد الطلبات كبير. يرجى الانتظار دقيقة ثم المحاولة مرة أخرى.",
+    "Too many failed sign-in attempts. Please wait a minute and try again.":
+        "محاولات دخول خاطئة كثيرة. يرجى الانتظار دقيقة ثم المحاولة مرة أخرى.",
     # not found
     "Not found": "العنصر غير موجود.",
     "User not found": "المستخدم غير موجود.",
