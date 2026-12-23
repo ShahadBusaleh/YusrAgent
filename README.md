@@ -7,11 +7,21 @@
 ## Highlights
 
 - **Four cooperating agents** with frozen input/output contracts: an Orchestrator routes each request to the HR Agent, the Consultant Agent, or both, and the Manager Agent validates the result (PASS / FAIL).
-- **Hybrid RAG with citations**: query expansion → Qdrant vector search + BM25 keyword search → Reciprocal Rank Fusion. Answers cite their sources as `[Source: ID]`, and the Manager Agent rejects claims it can't ground.
+- **Hybrid RAG with citations**: query expansion → Qdrant vector search + BM25 keyword search → Reciprocal Rank Fusion. Answers cite their sources as `[Source: ID]`, and the Manager Agent rejects answers that cite a source that wasn't retrieved, state a number the sources don't contain, or share too little wording with them.
 - **Human in the loop**: leave, bank/IBAN changes, new hires and terminations become *proposed actions*. Nothing is written until an HR manager approves it, with help from an AI **Decision Brief**.
 - **Governance layer**: role-based access, prompt-injection detection, PII masking, risk classification and an audit log.
 - **Fully bilingual**: Arabic questions are answered in Arabic and the UI switches to right-to-left.
-- **Evaluation harness**: golden test cases per agent, 150 offline unit tests, LLM-as-judge and Ragas RAG metrics.
+- **Evaluation harness**: golden test cases per agent, 160+ offline unit tests run in CI, LLM-as-judge and Ragas RAG metrics.
+
+### RAG evaluation
+
+Ragas means over the 29 golden policy questions ([per-question scores](eval/golden/ragas_results.jsonl)):
+
+| Faithfulness | Context precision | Context recall | Answer relevancy |
+|---|---|---|---|
+| 0.94 | 0.91 | 0.91 | 0.83 |
+
+This is a small set written by the team, so read it as a regression baseline rather than a benchmark.
 
 ## Features
 
@@ -104,6 +114,9 @@ Optional settings:
 | `REGULATION_AUTO_CHECK` | `1` | `0` turns off the daily Labor Law check (laws.boe.gov.sa). |
 | `REGULATION_SOURCE` | real sites | `simulated` = demo data. Only runs with a demo `SQLITE_PATH`, a demo `QDRANT_COLLECTION` and a `REGULATION_DEMO_POLICY_DIR` outside `policy_texts/`. |
 | `YUSOR_PREFETCH_TRANSLATIONS` | `1` | `0` stops background Arabic translation of stored text (the eval harness does this). |
+| `SHOW_DEMO_LOGINS` | `0` | `1` lists the demo accounts on the login page (`.env.example` and the Docker image set it). |
+| `AI_REQUESTS_PER_MINUTE` | `10` | Calls each user can make to LLM-backed endpoints per minute. |
+| `LOGIN_FAILURES_PER_MINUTE` | `10` | Failed sign-ins allowed per username per minute. |
 | `CORS_ORIGINS` | `http://localhost:8501,http://127.0.0.1:8501` | Browser origins allowed to call the API, comma-separated. The Streamlit UI calls the API server-side, so it doesn't need this. `*` allows all. |
 
 ### Index the policy documents (once)
@@ -167,7 +180,8 @@ On macOS/Linux: `kill $(lsof -t -i:8000 -i:8501)`.
 ## Testing and evaluation
 
 ```bash
-python -m unittest discover -s eval -p "test_*.py"   # 150 offline unit tests, model calls mocked
+pip install -r requirements-eval.txt                  # test and evaluation packages
+python -m unittest discover -s eval -p "test_*.py"   # offline unit tests, model calls mocked
 python -m eval.run_eval --offline                     # HR + Manager golden cases, no API calls
 python -m eval.run_eval                               # full pipeline (needs LLM + Qdrant)
 ```
@@ -186,6 +200,7 @@ LLM-as-judge and Ragas scoring (faithfulness, context precision/recall, answer r
 This is a demo with synthetic data, so a few things are deliberately simple:
 
 - Seeded accounts share one documented password, and `app/security/passwords.py` uses unsalted SHA-256 hashing (isolated in one module so bcrypt/argon2 can replace it). Replace both before any real use.
+- Rate limits are in memory, per account and per minute. They stop bursts, not slow use of the daily LLM quota.
 - CORS allows only the local Streamlit origins by default (`CORS_ORIGINS`).
 - If `JWT_SECRET` is missing or left as a placeholder, the API signs tokens with a random per-process secret, so a published default can never be used to forge a login.
 - Secrets (JWT secret, Qdrant and LLM keys) are read from environment variables only. See `.env.example`.

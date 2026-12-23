@@ -809,7 +809,7 @@ class ManagerAgent(BaseAgent):
             # values from the database and just need their table sources.
             if policy_text:
                 grounded = (
-                    validate_output(policy_text, consultant_sources)
+                    validate_output(policy_text, consultant_sources, query)
                     and verify_citations(policy_text, consultant_sources)
                 )
             else:

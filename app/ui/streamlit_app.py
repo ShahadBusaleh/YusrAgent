@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import html
+import os
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -261,6 +262,9 @@ def _login() -> None:
             type="primary",
             use_container_width=True,
         )
+        # Public demo only: visitors shouldn't need the README to get in.
+        if os.getenv("SHOW_DEMO_LOGINS", "0") == "1":
+            st.caption(i18n.t("login.demo_hint", password="ChangeMe123!"))
 
     if not submitted:
         return

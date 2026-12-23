@@ -41,6 +41,9 @@ class Settings:
     llm_api_keys: tuple[str, ...] = ()
     # Browser origins allowed by CORS (CORS_ORIGINS, comma-separated).
     cors_origins: tuple[str, ...] = ()
+    # Per-minute limits (app/api/deps.py, app/api/routers/auth.py).
+    ai_requests_per_minute: int = 10
+    login_failures_per_minute: int = 10
 
 
 def _llm_keys() -> tuple[str, ...]:
@@ -111,6 +114,8 @@ def get_settings() -> Settings:
         llm_model=os.getenv("LLM_MODEL", "gpt-4o-mini"),
         llm_api_keys=_llm_keys(),
         cors_origins=_cors_origins(),
+        ai_requests_per_minute=_int("AI_REQUESTS_PER_MINUTE", 10),
+        login_failures_per_minute=_int("LOGIN_FAILURES_PER_MINUTE", 10),
     )
 
 

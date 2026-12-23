@@ -7,6 +7,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.agents.hr_agent import _is_valid_email, _is_valid_saudi_mobile
+
 
 class LoginRequest(BaseModel):
     username: str
@@ -49,7 +51,7 @@ class UserOut(BaseModel):
 
 
 class UserUpdate(BaseModel):
-    role: str | None = None
+    role: Literal["employee", "hr_specialist", "hr_manager", "admin"] | None = None
     is_active: bool | None = None
     password: str | None = None
 
@@ -105,6 +107,21 @@ class EmployeeUpdate(BaseModel):
     address: str | None = None
     city: str | None = None
     email: str | None = None
+
+    # Same rules as the chat agent, so both paths accept the same values.
+    @field_validator("email")
+    @classmethod
+    def _check_email(cls, value: str | None) -> str | None:
+        if value is not None and not _is_valid_email(value):
+            raise ValueError("email is not a valid email address")
+        return value
+
+    @field_validator("mobile")
+    @classmethod
+    def _check_mobile(cls, value: str | None) -> str | None:
+        if value is not None and not _is_valid_saudi_mobile(value):
+            raise ValueError("mobile must be a Saudi mobile number (05XXXXXXXX)")
+        return value
 
 
 class LeaveBalanceOut(BaseModel):

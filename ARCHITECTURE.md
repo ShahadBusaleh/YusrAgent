@@ -177,8 +177,9 @@ in the background.
 ### 2.5 Governance & security (`app/security/governance.py`) — cross-cutting
 - `check_authorization` (role + own-record rules), `detect_prompt_injection`,
   `sanitize_input`, `mask_pii`, `classify_risk` (low / medium / high),
-  `requires_human_approval`, `validate_output` (lexical grounding, with an
-  Arabic-aware path), `verify_citations`, `check_rate_limit`.
+  `requires_human_approval`, `validate_output` (shared wording plus a check that every stated number is
+  in the sources, with an Arabic-aware path), `verify_citations`,
+  `check_rate_limit` (LLM-backed endpoints and failed sign-ins).
 
 ### 2.6 RAG infrastructure (`app/rag/`)
 - `ingest.py`: `policy_texts/**` → one chunk per file → embeddings → Qdrant

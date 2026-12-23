@@ -9,7 +9,8 @@ ENV HOME=/home/user \
     PATH=/home/user/.local/bin:$PATH \
     PYTHONUNBUFFERED=1 \
     HF_HOME=/home/user/.cache/huggingface \
-    API_BASE_URL=http://127.0.0.1:8000
+    API_BASE_URL=http://127.0.0.1:8000 \
+    SHOW_DEMO_LOGINS=1
 WORKDIR /home/user/app
 
 COPY --chown=user requirements.txt .

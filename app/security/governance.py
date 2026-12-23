@@ -7,6 +7,7 @@ output validation, rate-limit/safety. Human approval is derived from risk.
 from __future__ import annotations
 
 import re
+import threading
 import time
 import unicodedata
 from typing import Literal
@@ -66,6 +67,8 @@ _PHONE_RE = re.compile(r"\b(?:\+966|05)\d{8,9}\b")
 _NATIONAL_ID_RE = re.compile(r"\b[12]\d{9}\b")
 
 _RATE_HITS: dict[str, list[float]] = {}
+_RATE_LOCK = threading.Lock()
+_RATE_MAX_KEYS = 10_000
 
 
 def classify_risk(action_type: str, payload: dict) -> RiskLevel:
@@ -162,6 +165,38 @@ def _is_mostly_arabic(text: str) -> bool:
     return bool(letters) and len(_ARABIC_LETTER_RE.findall(text)) / len(letters) > 0.3
 
 
+# Whole numbers only: the digits inside ids such as LAW037 are not facts.
+_DOC_ID_RE = re.compile(r"\b[A-Z]{2,}(?:-[A-Z]+)*-?\d+\b")
+_NUMBER_RE = re.compile(r"(?<![\w.])\d+(?:,\d{3})*(?:\.\d+)?(?!\w)")
+# An honest "the documents don't say" shares few words with the documents.
+_NO_ANSWER_RE = re.compile(
+    r"\b(?:do(?:es)? not|don['’]t|doesn['’]t|did not|didn['’]t|no|not|cannot|can['’]t|could not|couldn['’]t)\b"
+    r"[^.\n]{0,80}\b(?:contain|address|specify|mention|cover|include|provide|state|find|found|information|answer)",
+    re.IGNORECASE,
+)
+# Real answers in eval/golden share at least 69% of their words with their
+# sources, so 40% leaves room for paraphrasing.
+_MIN_OVERLAP = 0.4
+_MIN_OVERLAP_NO_ANSWER = 0.08
+
+
+def _numbers_in(text: str) -> set[str]:
+    return {n.replace(",", "") for n in _NUMBER_RE.findall(text)}
+
+
+def _numbers_grounded(response: str, blob: str, query: str) -> bool:
+    """Every number an English answer states (days, percentages, articles)
+    must appear in the retrieved text, or be repeated from the question."""
+    body = _LIST_MARKER_RE.sub(" ", _DOC_ID_RE.sub(" ", _CITATION_TAG_RE.sub(" ", response)))
+    known = _numbers_in(blob) | _numbers_in(query)
+    known.update(re.findall(r"\d+(?:\.\d+)?", blob))
+    # Sources often spell numbers out ("five consecutive years").
+    known.update(
+        str(value) for word, value in _NUMBER_WORDS.items() if re.search(rf"\b{word}\b", blob)
+    )
+    return _numbers_in(body) <= known
+
+
 def _arabic_answer_grounded(response: str, blob: str) -> bool:
     """English word overlap can't measure an Arabic answer (the Consultant
     writes Arabic directly for Arabic readers), so it is held to citations
@@ -181,8 +216,12 @@ def _arabic_answer_grounded(response: str, blob: str) -> bool:
     return all(n in source_numbers for n in re.findall(r"\d+(?:\.\d+)?", body))
 
 
-def validate_output(response: str, sources: list) -> bool:
-    """Groundedness check: non-empty sources and lexical overlap with the answer."""
+def validate_output(response: str, sources: list, query: str = "") -> bool:
+    """Groundedness check against the retrieved text: enough shared wording,
+    and no number that the sources (or the user's question) don't contain.
+
+    Rule-based, so it can't catch a number that the sources use for a
+    different rule. Ragas faithfulness (eval/run_ragas.py) measures that."""
     if not response or not str(response).strip():
         return False
     if not sources:
@@ -198,11 +237,16 @@ def validate_output(response: str, sources: list) -> bool:
         return False
     if _is_mostly_arabic(str(response)):
         return _arabic_answer_grounded(str(response), blob)
-    tokens =[t for t in re.findall(r"[a-zA-Z0-9_]{4,}", str(response).lower())]
+    if not _numbers_grounded(str(response), blob, query or ""):
+        return False
+    tokens = [t for t in re.findall(r"[a-zA-Z0-9_]{4,}", str(response).lower())]
     if not tokens:
         return True
     overlap = sum(1 for t in tokens if t in blob)
-    return overlap / max(len(tokens), 1) >= 0.08
+    no_answer = not _CITATION_TAG_RE.search(str(response)) and _NO_ANSWER_RE.search(str(response))
+    threshold = _MIN_OVERLAP_NO_ANSWER if no_answer else _MIN_OVERLAP
+    return overlap / len(tokens) >= threshold
+
 
 def verify_citations(response: str, sources: list) -> bool:
     """Return True when every explicit source citation belongs to retrieved sources."""
@@ -236,13 +280,28 @@ def verify_citations(response: str, sources: list) -> bool:
         for citation in citations
     )
 
+def _recent_hits(key: str, now: float, window_seconds: int) -> list[float]:
+    return [t for t in _RATE_HITS.get(key, []) if now - t < window_seconds]
+
+
+def is_rate_limited(key: str, limit: int, window_seconds: int = 60) -> bool:
+    """True when the key has used up its window budget. Records nothing."""
+    with _RATE_LOCK:
+        return len(_recent_hits(key, time.time(), window_seconds)) >= limit
+
+
 def check_rate_limit(user_id: str, limit: int = 30, window_seconds: int = 60) -> bool:
-    """Return True if the caller is within the window budget."""
+    """Record a hit and return True if the caller is within the window budget.
+
+    In-memory, so the budget is per API process and resets on restart."""
     now = time.time()
-    hits = [t for t in _RATE_HITS.get(user_id, []) if now - t < window_seconds]
-    if len(hits) >= limit:
-        _RATE_HITS[user_id] = hits
-        return False
-    hits.append(now)
-    _RATE_HITS[user_id] = hits
-    return True
+    with _RATE_LOCK:
+        if len(_RATE_HITS) >= _RATE_MAX_KEYS:
+            # Made-up usernames must not grow this forever.
+            for key in [k for k, hits in _RATE_HITS.items() if now - hits[-1] >= window_seconds]:
+                del _RATE_HITS[key]
+        hits = _recent_hits(user_id, now, window_seconds)
+        if len(hits) >= limit:
+            return False
+        _RATE_HITS[user_id] = [*hits, now]
+        return True
