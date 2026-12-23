@@ -28,3 +28,10 @@ jobs:
         run: python -m pytest eval -q
       - name: HR and Manager golden cases
         run: python -m eval.run_eval --offline
+      # Loads the real embedding model, as the API does on start.
+      - name: API starts
+        env:
+          REGULATION_AUTO_CHECK: "0"
+        run: |
+          python -m uvicorn app.api.main:app --port 8000 &
+          curl --fail --silent --show-error --retry 60 --retry-delay 2 --retry-connrefused http://127.0.0.1:8000/health

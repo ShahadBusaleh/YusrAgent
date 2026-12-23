@@ -86,7 +86,7 @@ agentic_hr.db   Synthetic demo database
 
 ### Prerequisites
 
-- Python 3.10+
+- Python 3.11+
 - A [Qdrant](https://qdrant.tech/) cluster (Qdrant Cloud free tier works)
 - An API key for an OpenAI-compatible LLM provider (for example Groq or OpenAI)
 
@@ -156,7 +156,7 @@ curl http://127.0.0.1:8000/health      # {"status":"ok","llm_keys":{...}}
 
 ### Demo accounts
 
-Every seeded account uses the password `ChangeMe123!`:
+Every seeded account uses the password `ChangeMe123!`. The HR manager accounts other than `EMP-0001` are deactivated:
 
 | Role | Username | Persona |
 |---|---|---|
