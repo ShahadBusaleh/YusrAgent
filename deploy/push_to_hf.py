@@ -3,9 +3,10 @@
 Usage (after `hf auth login`):
     python deploy/push_to_hf.py <user>/<space-name>
 
-Stages app/, policy_texts/, requirements.txt and agentic_hr.db, plus
-deploy/Dockerfile, deploy/start.sh and deploy/SPACE_README.md (as README.md)
-at the Space root. Secrets are set in the Space settings, never uploaded.
+Stages app/, policy_texts/, requirements.txt, agentic_hr.db, the Streamlit theme
+and deploy/start.sh, with deploy/Dockerfile and deploy/SPACE_README.md (as
+README.md) at the Space root. Docker Spaces need a Hugging Face PRO account.
+Secrets are set in the Space settings, never uploaded.
 """
 
 from __future__ import annotations
@@ -25,13 +26,17 @@ IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", "*.db.bak*", "*.db-journ
 def stage(dest: Path) -> None:
     shutil.copytree(ROOT / "app", dest / "app", ignore=IGNORE)
     shutil.copytree(ROOT / "policy_texts", dest / "policy_texts", ignore=IGNORE)
+    # Theme: without it, visitors in dark mode get an unstyled dark UI.
+    (dest / ".streamlit").mkdir()
+    shutil.copy2(ROOT / ".streamlit" / "config.toml", dest / ".streamlit" / "config.toml")
     shutil.copy2(ROOT / "requirements.txt", dest / "requirements.txt")
     shutil.copy2(ROOT / "agentic_hr.db", dest / "agentic_hr.db")
     shutil.copy2(DEPLOY / "Dockerfile", dest / "Dockerfile")
     shutil.copy2(DEPLOY / "SPACE_README.md", dest / "README.md")
     # A CRLF shebang line breaks the container start on Linux.
     start = (DEPLOY / "start.sh").read_bytes().replace(b"\r\n", b"\n")
-    (dest / "start.sh").write_bytes(start)
+    (dest / "deploy").mkdir()
+    (dest / "deploy" / "start.sh").write_bytes(start)
 
 
 def main() -> None:

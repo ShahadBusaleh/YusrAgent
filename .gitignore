@@ -20,6 +20,9 @@ build/
 htmlcov/
 *.log
 
+# Precomputed policy vectors (app.rag.ingest --precompute)
+policy_vectors.json
+
 # Editors
 .idea/
 .vscode/

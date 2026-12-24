@@ -1,28 +1,32 @@
-# Single-container Hugging Face Docker Space: FastAPI on 127.0.0.1:8000
-# (internal only), Streamlit on 7860 (the public port).
+# Single container: FastAPI on 127.0.0.1:8000 (internal only), Streamlit on
+# $PORT (the public port; Render sets it, 7860 is the Hugging Face default).
+# Build from the repository root: docker build -f deploy/Dockerfile .
 FROM python:3.11-slim
 
-# Spaces run the container as uid 1000.
+# Arabic-capable font for the payroll PDF.
+RUN apt-get update && apt-get install -y --no-install-recommends fonts-dejavu-core \
+    && rm -rf /var/lib/apt/lists/*
+
 RUN useradd -m -u 1000 user
 USER user
 ENV HOME=/home/user \
     PATH=/home/user/.local/bin:$PATH \
     PYTHONUNBUFFERED=1 \
-    HF_HOME=/home/user/.cache/huggingface \
+    MALLOC_ARENA_MAX=2 \
+    FASTEMBED_CACHE_PATH=/home/user/.cache/fastembed \
     API_BASE_URL=http://127.0.0.1:8000 \
     SHOW_DEMO_LOGINS=1
 WORKDIR /home/user/app
 
 COPY --chown=user requirements.txt .
-# CPU-only torch keeps the image small (Spaces free tier has no GPU).
-RUN pip install --no-cache-dir --user torch --index-url https://download.pytorch.org/whl/cpu
 RUN pip install --no-cache-dir --user -r requirements.txt
 
-# Bake the embedding model into the image so cold starts don't download it.
-RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('sentence-transformers/all-MiniLM-L6-v2')"
-
 COPY --chown=user . .
-RUN chmod +x start.sh
+
+# Bake in the embedding model and the policy vectors, so a cold start neither
+# downloads the model nor embeds every document.
+RUN python -m app.rag.ingest --precompute && python -m compileall -q app
+ENV HF_HUB_OFFLINE=1
 
 EXPOSE 7860
-CMD ["./start.sh"]
+CMD ["sh", "deploy/start.sh"]

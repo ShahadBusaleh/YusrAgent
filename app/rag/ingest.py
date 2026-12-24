@@ -9,6 +9,8 @@ could not return.
 
 from __future__ import annotations
 
+import hashlib
+import json
 from pathlib import Path
 from uuid import NAMESPACE_URL, uuid5
 
@@ -19,6 +21,8 @@ from app.rag.client import get_qdrant_client
 from app.rag.embeddings import embed_texts, embedding_dim
 
 POLICY_ROOT = ROOT / "policy_texts"
+# Written by `python -m app.rag.ingest --precompute` (Docker build), git-ignored.
+VECTORS_FILE = ROOT / "policy_vectors.json"
 SOURCE_DIRS = {
     "company_policies": POLICY_ROOT / "company_policies",
     "saudi_labor_law": POLICY_ROOT / "saudi_labor_law",
@@ -146,6 +150,30 @@ def ensure_collection(client, collection: str, dim: int) -> None:
     )
 
 
+def _digest(chunks: list[dict]) -> str:
+    texts = [get_settings().embedding_model, *(c["text"] for c in chunks)]
+    return hashlib.sha256(json.dumps(texts).encode()).hexdigest()
+
+
+def precompute_vectors() -> int:
+    """Save the policy vectors, so the in-process index starts faster."""
+    chunks = load_chunks()
+    vectors = embed_texts([c["text"] for c in chunks])
+    VECTORS_FILE.write_text(
+        json.dumps({"digest": _digest(chunks), "vectors": vectors}), encoding="utf-8"
+    )
+    return len(vectors)
+
+
+def _policy_vectors(chunks: list[dict]) -> list[list[float]]:
+    """Precomputed vectors if they match the current texts, else fresh ones."""
+    if VECTORS_FILE.exists():
+        saved = json.loads(VECTORS_FILE.read_text(encoding="utf-8"))
+        if saved["digest"] == _digest(chunks):
+            return saved["vectors"]
+    return embed_texts([c["text"] for c in chunks])
+
+
 def index_policies(client) -> int:
     """Embed every policy_texts/ chunk and upsert it into the given Qdrant."""
     settings = get_settings()
@@ -155,7 +183,7 @@ def index_policies(client) -> int:
     dim = embedding_dim()
     ensure_collection(client, settings.qdrant_collection, dim)
     delete_single_wps_points(client, settings.qdrant_collection)
-    vectors = embed_texts([c["text"] for c in chunks])
+    vectors = _policy_vectors(chunks)
     points = []
     for chunk, vector in zip(chunks, vectors):
         points.append(
@@ -189,5 +217,9 @@ def ingest() -> int:
 
 
 if __name__ == "__main__":
-    count = ingest()
-    print(f"Upserted {count} policy chunks into Qdrant")
+    import sys
+
+    if "--precompute" in sys.argv:
+        print(f"Saved vectors for {precompute_vectors()} policy chunks")
+    else:
+        print(f"Upserted {ingest()} policy chunks into Qdrant")
