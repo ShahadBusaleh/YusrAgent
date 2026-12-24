@@ -61,7 +61,7 @@ The full component list, data flow and role permissions are in **[ARCHITECTURE.m
 | Frontend | Streamlit (custom theme, Arabic RTL) |
 | Backend | FastAPI, Pydantic, PyJWT |
 | Agents | Plain Python classes with a shared `run(input) -> dict` contract |
-| Retrieval | Qdrant, sentence-transformers (`all-MiniLM-L6-v2`), in-memory BM25, RRF |
+| Retrieval | Qdrant (in-process or server), sentence-transformers (`all-MiniLM-L6-v2`), in-memory BM25, RRF |
 | LLM | Any OpenAI-compatible API (developed on Groq `openai/gpt-oss-120b`), with multi-key rotation and 429 failover |
 | Data | SQLite (synthetic HR data), 176 policy / labor-law / WPS documents in `policy_texts/` |
 | Documents | fpdf2 + uharfbuzz (Arabic PDFs), openpyxl, pypdf |
@@ -87,7 +87,6 @@ agentic_hr.db   Synthetic demo database
 ### Prerequisites
 
 - Python 3.11+
-- A [Qdrant](https://qdrant.tech/) cluster (Qdrant Cloud free tier works)
 - An API key for an OpenAI-compatible LLM provider (for example Groq or OpenAI)
 
 ### Install
@@ -103,7 +102,7 @@ cp .env.example .env        # Windows PowerShell: copy .env.example .env
 
 ### Configure
 
-Fill in `.env` (it is git-ignored, so never commit it): `JWT_SECRET`, `QDRANT_URL`, `QDRANT_API_KEY` and `LLM_API_KEY`. Generate `JWT_SECRET` with `python -c "import secrets; print(secrets.token_urlsafe(48))"`. If it is missing or left as the example value, the API still starts, but it uses a random secret that changes on every restart and logs you out. Make sure `LLM_BASE_URL` and `LLM_MODEL` belong to the same provider (both Groq or both OpenAI). A mismatch causes 404 errors from the agent pipeline.
+Fill in `.env` (it is git-ignored, so never commit it): `JWT_SECRET` and `LLM_API_KEY`. Generate `JWT_SECRET` with `python -c "import secrets; print(secrets.token_urlsafe(48))"`. If it is missing or left as the example value, the API still starts, but it uses a random secret that changes on every restart and logs you out. Make sure `LLM_BASE_URL` and `LLM_MODEL` belong to the same provider (both Groq or both OpenAI). A mismatch causes 404 errors from the agent pipeline.
 
 Optional settings:
 
@@ -119,13 +118,17 @@ Optional settings:
 | `LOGIN_FAILURES_PER_MINUTE` | `10` | Failed sign-ins allowed per username per minute. |
 | `CORS_ORIGINS` | `http://localhost:8501,http://127.0.0.1:8501` | Browser origins allowed to call the API, comma-separated. The Streamlit UI calls the API server-side, so it doesn't need this. `*` allows all. |
 
-### Index the policy documents (once)
+### Policy index
+
+Nothing to set up: when `QDRANT_URL` is empty, the API embeds `policy_texts/` into an in-process Qdrant each time it starts. The index lives in memory and is rebuilt from the files on every restart.
+
+To use a [Qdrant](https://qdrant.tech/) server instead, set `QDRANT_URL` and `QDRANT_API_KEY`, then run this once, and again after files under `policy_texts/` change:
 
 ```bash
 python -m app.rag.ingest
 ```
 
-Run this once per Qdrant collection, and again after files under `policy_texts/` change. To check retrieval and generation from the command line:
+To check retrieval and generation from the command line:
 
 ```bash
 python -m app.rag.retrieve "What is the minimum annual leave per year?"   # expected top hit: LAW037
@@ -183,7 +186,7 @@ On macOS/Linux: `kill $(lsof -t -i:8000 -i:8501)`.
 pip install -r requirements-eval.txt                  # test and evaluation packages
 python -m unittest discover -s eval -p "test_*.py"   # offline unit tests, model calls mocked
 python -m eval.run_eval --offline                     # HR + Manager golden cases, no API calls
-python -m eval.run_eval                               # full pipeline (needs LLM + Qdrant)
+python -m eval.run_eval                               # full pipeline (needs an LLM key)
 ```
 
 LLM-as-judge and Ragas scoring (faithfulness, context precision/recall, answer relevancy) are described in **[eval/README.md](eval/README.md)**. Saved results are in `eval/results/` and `eval/golden/`.

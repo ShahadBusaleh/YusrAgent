@@ -29,9 +29,13 @@ from app.api.routers import (
 )
 
 app = FastAPI(title="Yusor API", version="0.1.0")
+from app.rag.client import get_qdrant_client
 from app.rag.embeddings import get_embedder
 
 get_embedder()
+if not get_settings().qdrant_url:
+    # Build the in-process policy index now, not during the first question.
+    get_qdrant_client()
 
 app.add_middleware(
     CORSMiddleware,

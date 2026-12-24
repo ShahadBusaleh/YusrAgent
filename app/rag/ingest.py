@@ -146,12 +146,12 @@ def ensure_collection(client, collection: str, dim: int) -> None:
     )
 
 
-def ingest() -> int:
+def index_policies(client) -> int:
+    """Embed every policy_texts/ chunk and upsert it into the given Qdrant."""
     settings = get_settings()
     chunks = load_chunks()
     if not chunks:
         raise RuntimeError(f"No policy files found under {POLICY_ROOT}")
-    client = get_qdrant_client()
     dim = embedding_dim()
     ensure_collection(client, settings.qdrant_collection, dim)
     delete_single_wps_points(client, settings.qdrant_collection)
@@ -177,6 +177,15 @@ def ingest() -> int:
         )
     client.upsert(collection_name=settings.qdrant_collection, points=points)
     return len(points)
+
+
+def ingest() -> int:
+    if not get_settings().qdrant_url:
+        raise RuntimeError(
+            "QDRANT_URL is not set, so there is nothing to ingest into: the app "
+            "indexes policy_texts/ in memory by itself."
+        )
+    return index_policies(get_qdrant_client())
 
 
 if __name__ == "__main__":

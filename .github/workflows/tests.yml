@@ -28,7 +28,9 @@ jobs:
         run: python -m pytest eval -q
       - name: HR and Manager golden cases
         run: python -m eval.run_eval --offline
-      # Loads the real embedding model, as the API does on start.
+      # Real embedding model + in-process index, no LLM.
+      - name: Policy retrieval
+        run: python -m eval.check_retrieval
       - name: API starts
         env:
           REGULATION_AUTO_CHECK: "0"
