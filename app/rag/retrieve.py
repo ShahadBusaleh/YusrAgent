@@ -141,3 +141,11 @@ def retrieve(query: str, top_k: int = 5) -> list[dict]:
         top_k = max(top_k, len(pinned))
 
     return ordered[:top_k]
+
+
+if __name__ == "__main__":
+    import sys
+
+    question = " ".join(sys.argv[1:]).strip() or "What is the minimum annual leave per year?"
+    for chunk in retrieve(question):
+        print(f"{chunk['score']:.4f}  {chunk['id']}  ({chunk['source_name']})")

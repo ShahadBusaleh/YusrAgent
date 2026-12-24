@@ -49,7 +49,7 @@ diagram.
 > a **Translation cache**.
 >
 > Data layer: **SQLite** (`agentic_hr.db`, employees, leave, payroll,
-> approvals, audit log, regulations history…), **Qdrant Cloud** (policy +
+> approvals, audit log, regulations history…), **Qdrant** (in-process or server; policy +
 > labor-law embeddings, all-MiniLM-L6-v2), **policy_texts/** files (176
 > documents: 81 Saudi labor-law articles, 27 company policies, 68 Wage
 > Protection System / Mudad documents), and an
@@ -203,7 +203,7 @@ in the background.
 | Store | Contents |
 |---|---|
 | **SQLite `agentic_hr.db`** | `employees` (500), `departments` (12), `users` / `roles`, `leave_balances`, `leave_requests`, `payroll_monthly`, `attendance_leave_monthly`, `proposed_actions`, `pending_approvals`, `personal_info_update_requests`, `sensitive_change_requests`, `grievances`, `audit_log`, `saudi_labor_law` (70), `company_policies` (27), `skills`, `department_requirements`, `skill_job_titles`, `regulation_versions`, `employee_cvs`, `candidate_growth_plans`, `translation_cache`, `tasks` |
-| **Qdrant Cloud** | vector index of the 176 policy / law / WPS texts |
+| **Qdrant** (in-process by default, or a server via `QDRANT_URL`) | vector index of the 176 policy / law / WPS texts |
 | **`policy_texts/`** | source text files: `saudi_labor_law/` (81), `company_policies/` (27), `WPS/` (68) |
 | **LLM provider** | OpenAI-compatible chat API (Groq `openai/gpt-oss-120b` in the team setup) |
 | **External sites** | laws.boe.gov.sa, hrsd.gov.sa (Regulation Update Agent only) |
@@ -305,7 +305,7 @@ flowchart TB
 
     LLM[("LLM provider<br/>rotating key pool")]
     DB[("SQLite agentic_hr.db")]
-    QD[("Qdrant Cloud")]
+    QD[("Qdrant")]
     PT[("policy_texts/")]
     BOE[["laws.boe.gov.sa / hrsd.gov.sa"]]
     AUD[("audit_log")]
