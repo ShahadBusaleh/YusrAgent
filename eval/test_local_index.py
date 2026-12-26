@@ -1,6 +1,8 @@
 """In-process policy index, with a fake embedding model."""
 import os
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from app.rag import client, ingest, retrieve
@@ -18,6 +20,7 @@ class LocalIndexCases(unittest.TestCase):
         for patcher in (
             patch.dict(os.environ, {"QDRANT_URL": ""}),
             patch.object(client, "_local_client", None),
+            patch.object(ingest, "VECTORS_FILE", ingest.ROOT / "no-such-file.json"),
             patch.object(ingest, "embedding_dim", return_value=64),
             patch.object(ingest, "embed_texts", side_effect=lambda texts: [_vector(t) for t in texts]),
             patch.object(retrieve, "embed_text", side_effect=_vector),
@@ -36,6 +39,18 @@ class LocalIndexCases(unittest.TestCase):
         chunks = retrieve.retrieve("What is the minimum annual leave per year?")
         self.assertEqual(len(chunks), 5)
         self.assertTrue(all(c["id"] and c["text"] for c in chunks))
+
+    def test_precomputed_vectors_are_used_only_for_the_same_texts(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with patch.object(ingest, "VECTORS_FILE", Path(folder) / "vectors.json"):
+                ingest.precompute_vectors()
+                chunks = ingest.load_chunks()
+                ingest.embed_texts.reset_mock()
+                self.assertEqual(len(ingest._policy_vectors(chunks)), len(chunks))
+                ingest.embed_texts.assert_not_called()
+                chunks[0] = {**chunks[0], "text": "amended"}
+                ingest._policy_vectors(chunks)
+                ingest.embed_texts.assert_called_once()
 
     def test_failed_build_is_retried(self):
         with patch.object(ingest, "embed_texts", side_effect=RuntimeError("no model")):

@@ -20,8 +20,6 @@ jobs:
           cache-dependency-path: requirements*.txt
       # Arabic-capable font for the payroll PDF tests.
       - run: sudo apt-get update && sudo apt-get install -y fonts-dejavu-core
-      # CPU-only torch: the default wheel pulls several GB of CUDA libraries.
-      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
       - run: pip install -r requirements-eval.txt
       # No LLM or Qdrant keys needed: model calls are mocked.
       - name: Unit tests
@@ -37,3 +35,17 @@ jobs:
         run: |
           python -m uvicorn app.api.main:app --port 8000 &
           curl --fail --silent --show-error --retry 60 --retry-delay 2 --retry-connrefused http://127.0.0.1:8000/health
+
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f deploy/Dockerfile -t yusor .
+      # Same memory as a free hosting plan.
+      - name: Container starts in 512 MB
+        run: |
+          docker run -d --name yusor -p 7860:7860 -e REGULATION_AUTO_CHECK=0 --memory 512m --memory-swap 512m yusor
+          curl --fail --silent --show-error --retry 60 --retry-delay 2 --retry-all-errors http://127.0.0.1:7860/_stcore/health
+      - if: always()
+        run: docker logs yusor

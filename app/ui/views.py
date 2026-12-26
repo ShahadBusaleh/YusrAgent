@@ -3363,7 +3363,7 @@ def page_payroll() -> None:
         # two-step-but-one-visible-control shape Streamlit allows.
         if st.button(i18n.t("payroll.download_button"), use_container_width=True):
             with st.spinner(i18n.t("payroll.generating")):
-                pdf_response = api.request("GET", f"/payroll/monthly/{period}/pdf")
+                pdf_response = api.request("GET", f"/payroll/monthly/{period}/pdf", timeout=180.0)
             if pdf_response.status_code >= 400:
                 try:
                     detail = pdf_response.json().get("detail", pdf_response.text)

@@ -184,7 +184,7 @@ in the background.
 ### 2.6 RAG infrastructure (`app/rag/`)
 - `ingest.py`: `policy_texts/**` → one chunk per file → embeddings → Qdrant
   collection `yusor_policies`.
-- `embeddings.py`: sentence-transformers `all-MiniLM-L6-v2` (loaded once at
+- `embeddings.py`: `all-MiniLM-L6-v2` on ONNX via fastembed (loaded once at
   API start).
 - `query_expansion.py`: adds policy wording to everyday phrasing
   ("carry forward" → "postpone … following year"; sick-leave procedure terms).

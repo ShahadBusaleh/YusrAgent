@@ -61,7 +61,7 @@ The full component list, data flow and role permissions are in **[ARCHITECTURE.m
 | Frontend | Streamlit (custom theme, Arabic RTL) |
 | Backend | FastAPI, Pydantic, PyJWT |
 | Agents | Plain Python classes with a shared `run(input) -> dict` contract |
-| Retrieval | Qdrant (in-process or server), sentence-transformers (`all-MiniLM-L6-v2`), in-memory BM25, RRF |
+| Retrieval | Qdrant (in-process or server), `all-MiniLM-L6-v2` embeddings on ONNX (fastembed), in-memory BM25, RRF |
 | LLM | Any OpenAI-compatible API (developed on Groq `openai/gpt-oss-120b`), with multi-key rotation and 429 failover |
 | Data | SQLite (synthetic HR data), 176 policy / labor-law / WPS documents in `policy_texts/` |
 | Documents | fpdf2 + uharfbuzz (Arabic PDFs), openpyxl, pypdf |
@@ -179,6 +179,17 @@ Get-NetTCPConnection -LocalPort 8000,8501 -State Listen -ErrorAction SilentlyCon
 ```
 
 On macOS/Linux: `kill $(lsof -t -i:8000 -i:8501)`.
+
+## Deployment
+
+One container runs both processes and fits in 512 MB of memory:
+
+```bash
+docker build -f deploy/Dockerfile -t yusor .
+docker run -p 7860:7860 -e LLM_API_KEY=... -e LLM_BASE_URL=... -e LLM_MODEL=... -e ADMIN_PASSWORD=... yusor
+```
+
+Without `ADMIN_PASSWORD`, admin sign-in is disabled. The demo database resets when the container restarts.
 
 ## Testing and evaluation
 
